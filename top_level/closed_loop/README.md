@@ -23,6 +23,24 @@ How to read it:
 - The three bitstreams diverge from the first samples, so a bit-by-bit comparison is meaningless; only spectra are compared.
 - Small runs (`smoke4`, `f1_dc100_b6`, `f5_dc100_n2`) check that the loop is alive and that the mean DAC output follows a 100 mV DC input; `sine300_n1024` is a shorter sine run (about 1000 bits).
 
+## Amplitude sweep (runs f8, TT)
+
+Same configuration as f6 (Block 6 phases, resistor bias, derived comparator clock), only the input amplitude changes. Full scale = VREFP - VREFN = 0.6 V differential. One run per point, 4096 bits, OSR 80. Summary: `results/amp_sweep_summary.json`, figure: [docs/figures/amp_sweep.png](docs/figures/amp_sweep.png), script: `tools/amp_sweep.py`.
+
+| Run | Amplitude | Level | SNDR (transistor) | Behavioral model, same 4096 points |
+|---|---|---|---|---|
+| `f8_amp0.6mv_b6res_n4096` | 0.6 mV | -60 dBFS | 33.63 dB | 17.49 dB |
+| `f8_amp6mv_b6res_n4096` | 6 mV | -40 dBFS | 45.41 dB | 39.85 dB |
+| `f8_amp60mv_b6res_n4096` | 60 mV | -20 dBFS | 59.34 dB | 62.56 dB |
+| `f8_amp190mv_b6res_n4096` | 190 mV | -10 dBFS | 69.27 dB | 75.31 dB |
+| `f6_sine300_b6res_n4096` | 300 mV | -6 dBFS | 73.62 dB | 77.16 dB |
+| `f8_amp425mv_b6res_n4096` | 425 mV | -3 dBFS | 77.13 dB (peak) | 74.04 dB |
+| `f8_amp535mv_b6res_n4096` | 535 mV | -1 dBFS | 72.83 dB | 72.97 dB |
+
+- The loop stays stable up to -1 dBFS at transistor level.
+- Dynamic range is **not** taken from these points: the transistor runs have no thermal noise, so at -60/-40 dBFS the in-band error is a deterministic loop pattern and the SNDR lies above the ideal model. The DR quoted for the design is the behavioral model with kT/C noise (1 pF): 77.2 dB (ideal model 78.0 dB, 32k points).
+- Single 4096-point runs scatter by several dB (the model itself gives 75.3/77.2/74.0 dB at -10/-6/-3 dBFS), so the shape of the curve, not single points, is the result.
+
 ## Architecture
 
 - Two switched-capacitor integrators (`spice/stage1_core.spice`, `spice/stage2_core.spice`) built from the OTA, SC-CMFB and switch-network blocks.
@@ -41,6 +59,7 @@ How to read it:
 | `sd_behavioral.py`, `run_behavioral_study.py`, `plot_behavioral.py` | Behavioral model and study (DR vs OSR, kT/C vs Cs, finite OTA gain); outputs `results/behavioral_study.csv` and `results/behavioral_overview.png`. |
 | `tools/extract_b6_subckts.py` | Extracts the `B6_*` subcircuits from a Block 6 netlist. |
 | `tools/f5_clkcmp_delay.py` | Measures the delay of the inverter chain that derives the comparator clock from phi2b (pure ngspice). |
+| `tools/amp_sweep.py` | Collects the f8 sweep and f6, compares with the behavioral model (ideal and kT/C), writes `results/amp_sweep_summary.json` and `docs/figures/amp_sweep.png`. |
 | `results/closed_loop/<run>/` | `deck.spice`, `bitstream.txt`, `metrics.json`, `manifest.json` per run. Raw waveforms are not committed. |
 
 ## Reproducing
@@ -56,6 +75,10 @@ python3 run_closed_loop_f1.py --run --name sine300_n4096 --cycles 4112 --reset-u
 python3 run_closed_loop_f1.py --run --name f1_sine300_b6_n4096 --phi-source block6 --cycles 4112 --reset-us 5 --amp-mv 300 --bin 13 --osr 80 --model
 python3 run_closed_loop_f1.py --run --name f5_sine300_n2_n4096 --phi-source block6 --clk-source phi2b-chain --clk-chain 2 --cycles 4112 --reset-us 5 --amp-mv 300 --bin 13 --osr 80 --model
 python3 run_closed_loop_f1.py --run --name f6_sine300_b6res_n4096 --phi-source block6 --b6-bias res --clk-source phi2b-chain --clk-chain 2 --cycles 4112 --reset-us 5 --amp-mv 300 --bin 13 --osr 80 --model
+
+# amplitude sweep f8: same as f6 with --amp-mv A and --name f8_ampAmv_b6res_n4096 (A = 0.6, 6, 60, 190, 425, 535),
+# add --save-min when several runs share the machine (about 1 GB per run instead of about 2.3 GB); then
+python3 tools/amp_sweep.py
 
 python3 run_closed_loop_f1.py --analyze results/closed_loop/<run>/waveform.dat --amp-mv 300 --cycles 4112 --osr 80
 ```
@@ -82,7 +105,7 @@ Note (2026-11-19): before commit `9339809` the Xschem top level `SD_TOP.sch` did
 
 ## Known limits
 
-- Single amplitude (-6 dBFS), single bin, one run per configuration; no transient noise.
+- Single bin, one run per configuration (amplitude sweep at TT only); no transient noise, so DR comes from the behavioral model, not from the transistor runs.
 - Bias voltages (OTA bias, Block 6 VBN/VBP) are ideal sources. The loop is not robust over corners (see "Corners" above and the Block 6 report).
 - The OTA in the loop differs from the one characterized in Block 1 (Cc 264.5 fF here vs 211.6 fF there, different bias); Block 1 numbers do not transfer automatically.
 - The system target was revised to about 75 dB at OSR 80: an ideal 2nd-order 1-bit modulator cannot reach 99 dB there.

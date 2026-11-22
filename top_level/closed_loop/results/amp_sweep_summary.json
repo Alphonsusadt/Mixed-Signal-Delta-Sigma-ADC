@@ -1,0 +1,85 @@
+{
+  "status": "SIMULATED_NOT_FINAL_PASS",
+  "conditions": "TT, 27 C, 1.8 V, pre-layout, Block 6 phases + resistor bias, no transient noise, 4096 bits, OSR 80",
+  "transistor": [
+    {
+      "run": "f8_amp0.6mv_b6res_n4096",
+      "amp_mv": 0.6,
+      "amp_dbfs": -60.0,
+      "sndr_db": 33.630134056639605,
+      "model_sndr_db": 17.487177576347502,
+      "transitions_per_100": 57.470703125
+    },
+    {
+      "run": "f8_amp6mv_b6res_n4096",
+      "amp_mv": 6.0,
+      "amp_dbfs": -40.0,
+      "sndr_db": 45.40981523139391,
+      "model_sndr_db": 39.84576491335393,
+      "transitions_per_100": 65.6005859375
+    },
+    {
+      "run": "f8_amp60mv_b6res_n4096",
+      "amp_mv": 60.0,
+      "amp_dbfs": -20.0,
+      "sndr_db": 59.344293706034,
+      "model_sndr_db": 62.56047496579,
+      "transitions_per_100": 68.3349609375
+    },
+    {
+      "run": "f8_amp190mv_b6res_n4096",
+      "amp_mv": 190.0,
+      "amp_dbfs": -9.987952988616293,
+      "sndr_db": 69.26606793488372,
+      "model_sndr_db": 75.30972264295795,
+      "transitions_per_100": 65.380859375
+    },
+    {
+      "run": "f6_sine300_b6res_n4096",
+      "amp_mv": 300.0,
+      "amp_dbfs": -6.020599913279624,
+      "sndr_db": 73.61607861904776,
+      "model_sndr_db": 77.15687889475403,
+      "transitions_per_100": 58.5205078125
+    },
+    {
+      "run": "f8_amp425mv_b6res_n4096",
+      "amp_mv": 425.0,
+      "amp_dbfs": -2.995246406666641,
+      "sndr_db": 77.12582963142354,
+      "model_sndr_db": 74.03559154426588,
+      "transitions_per_100": 48.2666015625
+    },
+    {
+      "run": "f8_amp535mv_b6res_n4096",
+      "amp_mv": 535.0,
+      "amp_dbfs": -0.9959493672483033,
+      "sndr_db": 72.82564660274221,
+      "model_sndr_db": 72.96801112228326,
+      "transitions_per_100": 38.232421875
+    }
+  ],
+  "pending": [],
+  "transistor_dr": {
+    "peak_sndr_db": 77.12582963142354,
+    "peak_at_dbfs": -2.995246406666641,
+    "n_linear_points": 3,
+    "a_zero_dbfs": -86.1280809980225,
+    "dr_db": 83.13283459135586
+  },
+  "behavioral_ideal_dr": {
+    "peak_sndr_db": 76.05725752200459,
+    "peak_at_dbfs": -2.0,
+    "n_linear_points": 28,
+    "a_zero_dbfs": -79.99140345376863,
+    "dr_db": 77.99140345376863
+  },
+  "behavioral_ktc_dr": {
+    "peak_sndr_db": 74.89470205084933,
+    "peak_at_dbfs": -2.0,
+    "n_linear_points": 28,
+    "a_zero_dbfs": -79.17469936148161,
+    "dr_db": 77.17469936148161
+  },
+  "note": "transistor_dr is NOT a valid dynamic range: the transistor runs have no thermal noise, so at -60/-40 dBFS the in-band error is deterministic loop pattern, not noise (SNDR above the ideal model). 4096-point single runs scatter by several dB. Use behavioral_ktc_dr for DR."
+}
