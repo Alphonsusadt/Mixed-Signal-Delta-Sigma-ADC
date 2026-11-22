@@ -1,0 +1,117 @@
+{
+ "status": "SIMULATED_NOT_FINAL_PASS",
+ "conditions": "low-Vt PMOS input pair in both OTAs, ideal tracking bias per corner, 300 mV (-6 dBFS), bin 13, 4096 bits, OSR 80, one run per corner, no transient noise, pre-layout",
+ "corners": {
+  "TT f6 (std PMOS pair)": {
+   "run": "f6_sine300_b6res_n4096",
+   "sndr_db": 73.61607861904776,
+   "inband_noise_dbfs": -79.63439457220899,
+   "sig_dbfs": -6.018315953161237,
+   "hd2_dbc_out_of_band": -72.730714965314,
+   "hd3_dbc_out_of_band": -67.15912366363068,
+   "ntf_slope_db_per_decade": 43.38888702519359
+  },
+  "TT/27/1.80": {
+   "run": "f9_lvt_tt_27c_1v80_n4096",
+   "sndr_db": 76.86185775309346,
+   "inband_noise_dbfs": -82.8840664352743,
+   "sig_dbfs": -6.022208682180844,
+   "hd2_dbc_out_of_band": -71.70881491751187,
+   "hd3_dbc_out_of_band": -62.37333601460339,
+   "ntf_slope_db_per_decade": 42.830804324526596
+  },
+  "SS/-40/1.62": {
+   "run": "f9_lvt_ss_m40c_1v62_n4096",
+   "sndr_db": 77.09376601443682,
+   "inband_noise_dbfs": -83.12552324192066,
+   "sig_dbfs": -6.031757227483816,
+   "hd2_dbc_out_of_band": -77.6411572873275,
+   "hd3_dbc_out_of_band": -68.56827807505405,
+   "ntf_slope_db_per_decade": 40.67625284704461
+  },
+  "SS/125/1.62": {
+   "run": "f9_lvt_ss_125c_1v62_n4096",
+   "sndr_db": 76.15903924556206,
+   "inband_noise_dbfs": -82.20422115143879,
+   "sig_dbfs": -6.0451819058767295,
+   "hd2_dbc_out_of_band": -76.43767741352664,
+   "hd3_dbc_out_of_band": -65.79752353750182,
+   "ntf_slope_db_per_decade": 40.85085732817488
+  },
+  "FF/-40/1.98": {
+   "run": "f9_lvt_ff_m40c_1v98_n4096",
+   "sndr_db": 77.30008352731932,
+   "inband_noise_dbfs": -83.32312718223086,
+   "sig_dbfs": -6.023043654911538,
+   "hd2_dbc_out_of_band": -74.58289484102701,
+   "hd3_dbc_out_of_band": -68.265978461717,
+   "ntf_slope_db_per_decade": 41.49248331450841
+  },
+  "FF/125/1.98": {
+   "run": "f9_lvt_ff_125c_1v98_n4096",
+   "sndr_db": 71.45494086750725,
+   "inband_noise_dbfs": -77.4953563251921,
+   "sig_dbfs": -6.040415457684855,
+   "hd2_dbc_out_of_band": -74.09742408889697,
+   "hd3_dbc_out_of_band": -62.63293923711228,
+   "ntf_slope_db_per_decade": 42.963686193832785
+  },
+  "SF/125/1.98": {
+   "run": "f9_lvt_sf_125c_1v98_n4096",
+   "sndr_db": 75.70433066000797,
+   "inband_noise_dbfs": -81.7369929756131,
+   "sig_dbfs": -6.032662315605126,
+   "hd2_dbc_out_of_band": -70.164115762522,
+   "hd3_dbc_out_of_band": -64.18830163520464,
+   "ntf_slope_db_per_decade": 39.28684744216152
+  },
+  "FS/125/1.98": {
+   "run": "f9_lvt_fs_125c_1v98_n4096",
+   "sndr_db": 75.63006262361645,
+   "inband_noise_dbfs": -81.67444582266953,
+   "sig_dbfs": -6.044383199053068,
+   "hd2_dbc_out_of_band": -77.59350506263313,
+   "hd3_dbc_out_of_band": -62.66593865612498,
+   "ntf_slope_db_per_decade": 43.633858694840825
+  },
+  "FS/-40/1.62": {
+   "run": "f9_lvt_fs_m40c_1v62_n4096",
+   "sndr_db": 73.69867766131141,
+   "inband_noise_dbfs": -79.74505383553985,
+   "sig_dbfs": -6.046376174228439,
+   "hd2_dbc_out_of_band": -71.4259038548727,
+   "hd3_dbc_out_of_band": -62.944244219126105,
+   "ntf_slope_db_per_decade": 45.41077714420575
+  }
+ },
+ "f9_summary": {
+  "n": 8,
+  "mean": 75.48784479410685,
+  "std": 1.8619254465006236,
+  "min": 71.45494086750725,
+  "max": 77.30008352731932
+ },
+ "model_scatter": {
+  "ideal": {
+   "n": 200,
+   "mean": 76.15040217943937,
+   "std": 2.33307919763237,
+   "min": 71.79639719278137,
+   "max": 82.5667575319128,
+   "p2_5": 72.57522506615331,
+   "p97_5": 80.8917109801891,
+   "hd3_dbc_median": -65.56188635937377
+  },
+  "ktc_1pF": {
+   "n": 200,
+   "mean": 75.0085510554378,
+   "std": 1.8672070092838788,
+   "min": 70.7628279251419,
+   "max": 80.50992053104544,
+   "p2_5": 71.7352241866618,
+   "p97_5": 78.98871962691264,
+   "hd3_dbc_median": -65.6834004296356
+  }
+ },
+ "note": "Corner-to-corner differences are within the single-run scatter of the ideal model. Harmonics are out of band at bin 13, so these SNDR values are in effect SNR."
+}

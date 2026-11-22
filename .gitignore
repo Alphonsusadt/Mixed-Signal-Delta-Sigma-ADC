@@ -93,3 +93,6 @@ blocks/03_StrongARM/sim/results/**
 
 # local simulation output of tb_SD_TOP (raw files)
 top_level/xschem/sim_out/
+
+# generated LVT netlists (tools/lvt/run_lvt.py)
+top_level/closed_loop/build/

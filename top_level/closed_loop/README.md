@@ -2,7 +2,7 @@
 
 Closes the loop around the six analog blocks and measures the modulator from its bitstream. Python builds the ngspice deck from the block netlists, runs it, and computes SNDR with a coherent-sine FFT.
 
-**Status: `SIMULATED_NOT_FINAL_PASS`.** Transistor-level ngspice runs, TT corner, 1.8 V, 27 C, pre-layout, ideal bias sources, no transient noise. Not a PVT, Monte Carlo or post-layout result.
+**Status: `SIMULATED_NOT_FINAL_PASS`.** Transistor-level ngspice runs, pre-layout, ideal bias sources, no transient noise. TT, 1.8 V, 27 C unless a section says otherwise; eight PVT corners with ideal tracking bias and a low-Vt input pair (runs f9, one run each). Not a Monte Carlo or post-layout result.
 
 ## Results (transistor level, 300 mV differential sine, OSR 80)
 
@@ -19,7 +19,7 @@ The behavioral model (same loop equations, ideal components) predicts 77.16 dB f
 
 How to read it:
 - Order-2 noise shaping is preserved in all runs. Figures of f6: [spectrum](docs/figures/f6_psd.png), [bitstream and CIC reconstruction](docs/figures/f6_reconstruction.png), [integrators](docs/figures/f6_integrators.png), [clock phases](docs/figures/f6_phases.png).
-- The 1-3 dB differences between rows are at the level of single-run statistical scatter (about +-1 dB at OSR 80), so they are reported but **not** claimed as a real degradation or as "no degradation". Telling them apart needs reruns at other bins or phases.
+- The 1-3 dB differences between rows are within single-run scatter, so they are reported but **not** claimed as a real degradation or as "no degradation". With only 25 in-band bins, the ideal model alone gives 71.8-82.6 dB (std 2.3 dB) for this tone over 200 input phases (`tools/corner/pvt_lvt_analysis.py`); an earlier estimate of about +-1 dB was too optimistic. Telling the rows apart needs reruns at other bins or phases.
 - The three bitstreams diverge from the first samples, so a bit-by-bit comparison is meaningless; only spectra are compared.
 - Small runs (`smoke4`, `f1_dc100_b6`, `f5_dc100_n2`) check that the loop is alive and that the mean DAC output follows a 100 mV DC input; `sine300_n1024` is a shorter sine run (about 1000 bits).
 
@@ -59,6 +59,9 @@ Same configuration as f6 (Block 6 phases, resistor bias, derived comparator cloc
 | `sd_behavioral.py`, `run_behavioral_study.py`, `plot_behavioral.py` | Behavioral model and study (DR vs OSR, kT/C vs Cs, finite OTA gain); outputs `results/behavioral_study.csv` and `results/behavioral_overview.png`. |
 | `tools/extract_b6_subckts.py` | Extracts the `B6_*` subcircuits from a Block 6 netlist. |
 | `tools/f5_clkcmp_delay.py` | Measures the delay of the inverter chain that derives the comparator clock from phi2b (pure ngspice). |
+| `tools/lvt/run_lvt.py` | Builds `build/spice_lvt/` (low-Vt input pair, 4 lines changed) and runs the driver with it. |
+| `tools/corner/bias_track.py` | Ideal tracking bias per corner from replica DC sweeps; writes `results/pvt_lvt/bias_track.json`. |
+| `tools/corner/pvt_lvt_analysis.py` | Metrics of the f9 runs and single-run scatter of the behavioral model; writes `results/pvt_lvt/analysis.json`. |
 | `tools/amp_sweep.py` | Collects the f8 sweep and f6, compares with the behavioral model (ideal and kT/C), writes `results/amp_sweep_summary.json` and `docs/figures/amp_sweep.png`. |
 | `results/closed_loop/<run>/` | `deck.spice`, `bitstream.txt`, `metrics.json`, `manifest.json` per run. Raw waveforms are not committed. |
 
@@ -98,15 +101,39 @@ Full report: [docs/corner_study_f7.md](docs/corner_study_f7.md).
 | FS / -40 C / 1.62 V | tracking | fails (loop stuck) |
 
 - SF fails because the fixed bias voltages do not track PVT (bias currents 4-92x too high); tracking bias restores it. A real bias generator is not designed yet.
-- FS fails because the PMOS input pair of the OTA has no headroom at the 0.9 V common mode (needs 0.91 V source-gate voltage, has 0.72 V). A low-Vt input pair removes the limit in a DC check; not verified in the OTA or the loop.
+- FS fails because the PMOS input pair of the OTA has no headroom at the 0.9 V common mode (needs 0.91 V source-gate voltage, has 0.72 V). A low-Vt input pair removes the limit (runs f9 below).
 - One run per configuration; 77.4 dB versus 73.6 dB is within scatter plus a different bias and is not claimed as an improvement.
+
+## Corners with a low-Vt input pair (runs f9)
+
+The input pair XM1/XM2 of both OTAs is changed to `sky130_fd_pr__pfet_01v8_lvt` (same W = 240, L = 0.6, nothing else changed); `tools/lvt/run_lvt.py` builds these netlists from `spice/`. Bias: ideal sources re-computed per corner so that the replica currents equal the TT values (`tools/corner/bias_track.py`, values in `results/pvt_lvt/bias_track.json`). Otherwise as f6: 300 mV (-6 dBFS), bin 13, 4096 bits, OSR 80, one run per corner.
+
+| Corner | Run | SNDR @ OSR 80 | ENOB |
+|---|---|---|---|
+| TT / 27 C / 1.8 V | `f9_lvt_tt_27c_1v80_n4096` | 76.86 dB | 12.48 |
+| SS / -40 C / 1.62 V | `f9_lvt_ss_m40c_1v62_n4096` | 77.09 dB | 12.51 |
+| SS / 125 C / 1.62 V | `f9_lvt_ss_125c_1v62_n4096` | 76.16 dB | 12.36 |
+| FF / -40 C / 1.98 V | `f9_lvt_ff_m40c_1v98_n4096` | 77.30 dB | 12.55 |
+| FF / 125 C / 1.98 V | `f9_lvt_ff_125c_1v98_n4096` | 71.45 dB | 11.58 |
+| SF / 125 C / 1.98 V | `f9_lvt_sf_125c_1v98_n4096` | 75.70 dB | 12.28 |
+| FS / 125 C / 1.98 V | `f9_lvt_fs_125c_1v98_n4096` | 75.63 dB | 12.27 |
+| FS / -40 C / 1.62 V | `f9_lvt_fs_m40c_1v62_n4096` | 73.70 dB | 11.95 |
+
+How to read it (`tools/corner/pvt_lvt_analysis.py`, `results/pvt_lvt/analysis.json`):
+- The loop works in all eight corners: clean quantizer levels, 58-59 bit transitions per 100 cycles as at TT, integrator common mode 0.88-0.92 V, no integrator at a rail, noise-shaping slope 39-45 dB/decade.
+- The spread between corners (71.5-77.3 dB, std 1.9 dB) is the same as the single-run scatter of the ideal behavioral model with the same 4096 points: 71.8-82.6 dB (mean 76.2, std 2.3 dB) over 200 input phases. So no corner is shown to be worse or better, and TT with the low-Vt pair (76.9 dB) is not claimed as an improvement over f6 (73.6 dB).
+- FF / 125 C is the lowest (in-band noise -77.5 dBFS against -81 to -83 dBFS elsewhere) and lies just below the lowest of the 200 model runs. Switch and junction leakage at the fast hot corner is a possible cause; not proven. Reruns at other input bins are in progress.
+- At bin 13 the 2nd and 3rd harmonics fall at bins 26 and 39, outside the 25-bin band, so all SNDR values in this README are in effect SNR. Linearity runs with the tone at bin 5 are in progress.
+- Bias is still ideal (tracking sources, not a generator), and the OTA has not been re-characterized with the new pair. "Works at these corners with ideal tracking bias", not "robust".
+- The f9 decks were run from an identical netlist copy under `top_level/xschem/sim_out/` (not in git); their `.include` paths point there. `tools/lvt/run_lvt.py` regenerates byte-identical netlists.
 
 Note (2026-11-19): before commit `9339809` the Xschem top level `SD_TOP.sch` did not match the f6 deck (two different `TG_cell` schematics with the same name, and a different OTA compensation capacitor). After the fix the system testbench reproduces f6 bit for bit over 20 us.
 
 ## Known limits
 
 - Single bin, one run per configuration (amplitude sweep at TT only); no transient noise, so DR comes from the behavioral model, not from the transistor runs.
-- Bias voltages (OTA bias, Block 6 VBN/VBP) are ideal sources. The loop is not robust over corners (see "Corners" above and the Block 6 report).
+- Bias voltages (OTA bias, Block 6 VBN/VBP) are ideal sources. With fixed bias the loop fails at SF and FS; with the low-Vt pair and ideal tracking bias it works at eight corners (f9). A real bias generator is not designed, so the loop is not claimed robust over corners.
+- Harmonics of the bin-13 test tone are out of band: linearity is not yet measured.
 - The OTA in the loop differs from the one characterized in Block 1 (Cc 264.5 fF here vs 211.6 fF there, different bias); Block 1 numbers do not transfer automatically.
 - The system target was revised to about 75 dB at OSR 80: an ideal 2nd-order 1-bit modulator cannot reach 99 dB there.
 - The comparator clock chain (N = 2, 0.46 ns) is not a designed delay; placing the comparator timing deliberately is future work.

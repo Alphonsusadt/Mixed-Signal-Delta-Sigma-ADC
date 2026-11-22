@@ -1,12 +1,12 @@
 # Mixed-Signal Delta-Sigma ADC (SKY130)
 
-![Status](https://img.shields.io/badge/status-closed%20loop%20at%20nominal%2C%20corners%20diagnosed%2C%20pre--layout-yellow)
+![Status](https://img.shields.io/badge/status-closed%20loop%2C%208%20corners%20with%20ideal%20bias%2C%20pre--layout-yellow)
 ![Toolchain](https://img.shields.io/badge/toolchain-xschem%20%7C%20ngspice%20%7C%20Python-blue)
 ![PDK](https://img.shields.io/badge/PDK-SKY130-informational)
 
 Transistor-level design of a **1.8 V, 2nd-order, switched-capacitor, 1-bit Delta-Sigma modulator** in the open-source SKY130 PDK, from individual analog blocks to a closed-loop transistor-level simulation, with a Python flow that drives ngspice and extracts SNDR from the bitstream.
 
-> **Scope, stated plainly:** all results below are **simulation, nominal corner (TT, 1.8 V, 27 C), pre-layout** unless a section says otherwise. Nothing here is silicon-proven or post-layout. The loop is **not** robust over process corners yet (see "Corners"). Known limits are listed at the end, not hidden.
+> **Scope, stated plainly:** all results below are **simulation, nominal corner (TT, 1.8 V, 27 C), pre-layout** unless a section says otherwise. Nothing here is silicon-proven or post-layout. The loop works at eight PVT corners only with a low-Vt input pair and **ideal** bias sources re-computed per corner; with fixed bias it fails at two corners, and no real bias generator exists yet, so it is **not** claimed robust (see "Corners"). Known limits are listed at the end, not hidden.
 
 ## How it works, in short
 
@@ -24,7 +24,9 @@ Closed-loop transistor-level run, 300 mV differential sine (-6 dBFS, 12.7 kHz), 
 | **As above, Block 6 biased by its own resistor bias (run f6, current reference)** | **73.62 dB (ENOB 11.94 bit)** |
 | Behavioral model, same loop coefficients, ideal components | 77.16 dB |
 
-System target (revised after analysis): **about 75 dB SNDR at OSR 80**. A 2nd-order 1-bit modulator cannot reach the original 99 dB at OSR 80, so the target was revised on that basis rather than claiming it. Noise shaping of order 2 is preserved in all runs. The 1-3 dB differences between rows are at the level of single-run statistical scatter (about +-1 dB at OSR 80), so they are reported but not claimed as a degradation.
+System target (revised after analysis): **about 75 dB SNDR at OSR 80**. A 2nd-order 1-bit modulator cannot reach the original 99 dB at OSR 80, so the target was revised on that basis rather than claiming it. Noise shaping of order 2 is preserved in all runs. The 1-3 dB differences between rows are within single-run scatter, so they are reported but not claimed as a degradation: with 25 in-band bins, the ideal model alone gives 71.8-82.6 dB for this tone over 200 input phases. At this tone (bin 13) the 2nd and 3rd harmonics fall outside the band, so these SNDR values are in effect SNR; linearity is not yet measured.
+
+Amplitude sweep at TT (runs f8): peak 77.1 dB at -3 dBFS, stable at -1 dBFS (72.8 dB); dynamic range from the behavioral model with kT/C noise, 77.2 dB (the transistor runs have no thermal noise). Details: [top_level/closed_loop/README.md](top_level/closed_loop/README.md).
 
 Simulated supply current of the loop (TT, f6 configuration, ideal bias sources): about 268 uA from 1.8 V (0.48 mW), almost all in the two integrators.
 
@@ -47,8 +49,10 @@ Full report: [top_level/closed_loop/docs/corner_study_f7.md](top_level/closed_lo
 | SF / 125 C / 1.98 V | tracking (ideal sources re-computed per corner) | 77.44 dB |
 | FS / -40 C / 1.62 V | fixed | 33.58 dB |
 | FS / -40 C / 1.62 V | tracking | fails (loop stuck) |
+| FS / -40 C / 1.62 V | tracking, **low-Vt OTA input pair** | 73.70 dB |
+| 8 PVT corners (TT; SS, FF, SF, FS at -40/125 C; 1.62/1.98 V) | tracking, low-Vt input pair (runs f9) | 71.45-77.30 dB |
 
-Two causes were found and proven: at SF the fixed bias voltages do not track PVT (tracking bias restores the loop; a real bias generator is still to be designed), and at FS the PMOS input pair of the OTA has no headroom at the 0.9 V common mode, which no bias can fix (a low-Vt input pair removes the limit in a DC check, not yet verified in the loop).
+Two causes were found and proven: at SF the fixed bias voltages do not track PVT (tracking bias restores the loop; a real bias generator is still to be designed), and at FS the PMOS input pair of the OTA has no headroom at the 0.9 V common mode, which no bias can fix. Changing the input pair of both OTAs to low-Vt PMOS (same size) fixes FS; with it and tracking bias the loop works at all eight corners simulated, and the spread between them is within the single-run scatter of the ideal model. Still ideal bias, OTA not re-characterized with the new pair, one run per corner. Table and analysis: [top_level/closed_loop/README.md](top_level/closed_loop/README.md#corners-with-a-low-vt-input-pair-runs-f9).
 
 ## Architecture
 
@@ -138,10 +142,10 @@ Why the distinction matters: the behavioral model has no finite OTA gain or slew
 
 ## Known limits
 
-- Pre-layout only. The closed loop is verified at TT and diagnosed at two corners (SF/125 C/1.98 V and FS/-40 C/1.62 V); FS fails and is not fixed. Block 6 additionally has the PVT baseline above. No Monte Carlo of the loop, no post-layout, no transient noise in the decks.
+- Pre-layout only. The closed loop is verified at TT and diagnosed at two corners (SF/125 C/1.98 V and FS/-40 C/1.62 V); with a low-Vt input pair and ideal tracking bias it works at eight PVT corners (one run each). The OTA has not been re-characterized with the new pair and the bias is ideal. Block 6 additionally has the PVT baseline above. No Monte Carlo of the loop, no post-layout, no transient noise in the decks.
 - OTA and CMFB bias voltages, VCM and VREF are ideal sources; no bias generator yet. Block 6 is biased by a resistor (RB1) and current mirrors in run f6.
 - The sampling, integration and DAC capacitors of the integrators (Cs 1 pF, Cf 2 pF, Cd 1 pF) are ideal capacitors in the loop deck; the OTA compensation and CMFB capacitors are MIM devices.
-- Closed loop: one amplitude (-6 dBFS), one bin, one run per configuration; single-run SNDR scatter is about +-1 dB at OSR 80 and about 3 dB at OSR 16.
+- Closed loop: one bin (13), one run per configuration, amplitude sweep at TT only. Single-run SNDR scatter at OSR 80 is large (ideal model: std 2.3 dB, range 71.8-82.6 dB over 200 input phases). Harmonics of the bin-13 tone are out of band, so linearity is not yet measured.
 - The OTA inside the loop is not exactly the OTA characterized in Block 1 (different Cc and bias); Block 1 numbers do not transfer automatically.
 - The comparator clock derived from phi2b uses an inverter chain (N = 2, 0.46 ns); a deliberately designed comparator delay is not done.
 - The implemented decimator (CIC R = 80 + FIR, 50 kS/s) is flat only to 15 kHz; the 25 kHz band of the OSR-80 SNDR figure is a modulator figure (ideal band limit), not what the decimator delivers.
@@ -150,9 +154,9 @@ Why the distinction matters: the behavioral model has no finite OTA gain or slew
 
 In the repository (RTL simulation, `SIMULATED_NOT_FINAL_PASS`): Block 7 sinc^3 CIC decimator (`blocks/07_Digital_CIC/`) and Block 8 droop-compensation FIR (`blocks/08_Digital_FIR/`), both bit-exact against Python models with self-checking Icarus testbenches.
 
-Done in simulation: corner diagnosis of the closed loop and DSP analysis of the decimation chain (reports linked above).
+Done in simulation: corner diagnosis of the closed loop, low-Vt input pair fix with eight PVT corners (ideal tracking bias), amplitude sweep at TT, and DSP analysis of the decimation chain (reports linked above). In progress: linearity runs (tone at bin 5, harmonics in band).
 
-Next: FPGA stages 1-2 above (Tang Nano 20K, then STM32F407 + DAC + oscilloscope), optional stage 3. Then: fix of the FS input headroom (low-Vt input pair), a real bias generator, MIM arrays for Cs/Cf/Cd, Monte Carlo, layout.
+Next: FPGA stages 1-2 above (Tang Nano 20K, then STM32F407 + DAC + oscilloscope), optional stage 3. Then: OTA re-characterization with the low-Vt pair, a real bias generator, MIM arrays for Cs/Cf/Cd, Monte Carlo, layout.
 
 ## License
 

@@ -83,6 +83,8 @@ Input PMOS of the OTA (W240 L0.6), source forced to VDD (best case, no tail drop
 
 A low-Vt input pair removes the headroom limit in DC. It is **not** verified in the OTA (gain, offset, operating region, sizing at this current) or in the closed loop; that is future work. Other options: a lower integrator input common mode, or a higher minimum supply.
 
+**Update (2026-11-22, runs f9):** with the low-Vt pair in both OTAs (same size) and tracking bias, the closed loop at FS / -40 C / 1.62 V reaches 73.7 dB, and eight PVT corners give 71.5-77.3 dB, within the single-run scatter of the ideal model. The OTA itself is still not re-characterized. See "Corners with a low-Vt input pair" in [../README.md](../README.md).
+
 ## 5. What is not done
 
 - No real bias generator; all bias voltages are ideal sources.
