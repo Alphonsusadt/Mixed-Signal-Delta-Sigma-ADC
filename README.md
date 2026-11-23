@@ -24,7 +24,7 @@ Closed-loop transistor-level run, 300 mV differential sine (-6 dBFS, 12.7 kHz), 
 | **As above, Block 6 biased by its own resistor bias (run f6, current reference)** | **73.62 dB (ENOB 11.94 bit)** |
 | Behavioral model, same loop coefficients, ideal components | 77.16 dB |
 
-System target (revised after analysis): **about 75 dB SNDR at OSR 80**. A 2nd-order 1-bit modulator cannot reach the original 99 dB at OSR 80, so the target was revised on that basis rather than claiming it. Noise shaping of order 2 is preserved in all runs. The 1-3 dB differences between rows are within single-run scatter, so they are reported but not claimed as a degradation: with 25 in-band bins, the ideal model alone gives 71.8-82.6 dB for this tone over 200 input phases. At this tone (bin 13) the 2nd and 3rd harmonics fall outside the band, so these SNDR values are in effect SNR; linearity is not yet measured.
+System target (revised after analysis): **about 75 dB SNDR at OSR 80**. A 2nd-order 1-bit modulator cannot reach the original 99 dB at OSR 80, so the target was revised on that basis rather than claiming it. Noise shaping of order 2 is preserved in all runs. The 1-3 dB differences between rows are within single-run scatter, so they are reported but not claimed as a degradation: with 25 in-band bins, the ideal model alone gives 71.8-82.6 dB for this tone over 200 input phases. At this tone (bin 13) the 2nd and 3rd harmonics fall outside the band, so these SNDR values are in effect SNR. With the tone at bin 5 (harmonics in band, runs f10): at TT the distortion equals that of the ideal 1-bit loop (THD -83 dBc at -6 dBFS; SNDR 65 dB at -1 dBFS, limited by the 1-bit loop itself), while at FF / 125 C the circuit adds distortion (HD3 -74 dBc at -6 dBFS, 12 dB above the ideal loop).
 
 Amplitude sweep at TT (runs f8): peak 77.1 dB at -3 dBFS, stable at -1 dBFS (72.8 dB); dynamic range from the behavioral model with kT/C noise, 77.2 dB (the transistor runs have no thermal noise). Details: [top_level/closed_loop/README.md](top_level/closed_loop/README.md).
 
@@ -145,7 +145,7 @@ Why the distinction matters: the behavioral model has no finite OTA gain or slew
 - Pre-layout only. The closed loop is verified at TT and diagnosed at two corners (SF/125 C/1.98 V and FS/-40 C/1.62 V); with a low-Vt input pair and ideal tracking bias it works at eight PVT corners (one run each). The OTA has not been re-characterized with the new pair and the bias is ideal. Block 6 additionally has the PVT baseline above. No Monte Carlo of the loop, no post-layout, no transient noise in the decks.
 - OTA and CMFB bias voltages, VCM and VREF are ideal sources; no bias generator yet. Block 6 is biased by a resistor (RB1) and current mirrors in run f6.
 - The sampling, integration and DAC capacitors of the integrators (Cs 1 pF, Cf 2 pF, Cd 1 pF) are ideal capacitors in the loop deck; the OTA compensation and CMFB capacitors are MIM devices.
-- Closed loop: one bin (13), one run per configuration, amplitude sweep at TT only. Single-run SNDR scatter at OSR 80 is large (ideal model: std 2.3 dB, range 71.8-82.6 dB over 200 input phases). Harmonics of the bin-13 tone are out of band, so linearity is not yet measured.
+- Closed loop: one bin (13), one run per configuration, amplitude sweep at TT only. Single-run SNDR scatter at OSR 80 is large (ideal model: std 2.3 dB, range 71.8-82.6 dB over 200 input phases). Harmonics of the bin-13 tone are out of band; linearity is measured only at TT and FF / 125 C (runs f10), and FF / 125 C shows circuit distortion whose cause (likely OTA gain at high temperature) is not yet proven.
 - The OTA inside the loop is not exactly the OTA characterized in Block 1 (different Cc and bias); Block 1 numbers do not transfer automatically.
 - The comparator clock derived from phi2b uses an inverter chain (N = 2, 0.46 ns); a deliberately designed comparator delay is not done.
 - The implemented decimator (CIC R = 80 + FIR, 50 kS/s) is flat only to 15 kHz; the 25 kHz band of the OSR-80 SNDR figure is a modulator figure (ideal band limit), not what the decimator delivers.
@@ -154,9 +154,9 @@ Why the distinction matters: the behavioral model has no finite OTA gain or slew
 
 In the repository (RTL simulation, `SIMULATED_NOT_FINAL_PASS`): Block 7 sinc^3 CIC decimator (`blocks/07_Digital_CIC/`) and Block 8 droop-compensation FIR (`blocks/08_Digital_FIR/`), both bit-exact against Python models with self-checking Icarus testbenches.
 
-Done in simulation: corner diagnosis of the closed loop, low-Vt input pair fix with eight PVT corners (ideal tracking bias), amplitude sweep at TT, and DSP analysis of the decimation chain (reports linked above). In progress: linearity runs (tone at bin 5, harmonics in band).
+Done in simulation: corner diagnosis of the closed loop, low-Vt input pair fix with eight PVT corners (ideal tracking bias), amplitude sweep at TT, and DSP analysis of the decimation chain (reports linked above). Linearity at TT and FF / 125 C (runs f10).
 
-Next: FPGA stages 1-2 above (Tang Nano 20K, then STM32F407 + DAC + oscilloscope), optional stage 3. Then: OTA re-characterization with the low-Vt pair, a real bias generator, MIM arrays for Cs/Cf/Cd, Monte Carlo, layout.
+Next: FPGA stages 1-2 above (Tang Nano 20K, then STM32F407 + DAC + oscilloscope), optional stage 3. Then: OTA re-characterization with the low-Vt pair (including linearity at FF / 125 C), a real bias generator, MIM arrays for Cs/Cf/Cd, Monte Carlo, layout.
 
 ## License
 

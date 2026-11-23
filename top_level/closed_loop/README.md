@@ -62,6 +62,7 @@ Same configuration as f6 (Block 6 phases, resistor bias, derived comparator cloc
 | `tools/lvt/run_lvt.py` | Builds `build/spice_lvt/` (low-Vt input pair, 4 lines changed) and runs the driver with it. |
 | `tools/corner/bias_track.py` | Ideal tracking bias per corner from replica DC sweeps; writes `results/pvt_lvt/bias_track.json`. |
 | `tools/corner/pvt_lvt_analysis.py` | Metrics of the f9 runs and single-run scatter of the behavioral model; writes `results/pvt_lvt/analysis.json`. |
+| `tools/corner/lin_analysis.py` | Linearity of the f10 runs (HD2-HD4, THD, SFDR, SNR) against the behavioral model; writes `results/pvt_lvt/lin_analysis.json`. |
 | `tools/amp_sweep.py` | Collects the f8 sweep and f6, compares with the behavioral model (ideal and kT/C), writes `results/amp_sweep_summary.json` and `docs/figures/amp_sweep.png`. |
 | `results/closed_loop/<run>/` | `deck.spice`, `bitstream.txt`, `metrics.json`, `manifest.json` per run. Raw waveforms are not committed. |
 
@@ -122,10 +123,32 @@ The input pair XM1/XM2 of both OTAs is changed to `sky130_fd_pr__pfet_01v8_lvt` 
 How to read it (`tools/corner/pvt_lvt_analysis.py`, `results/pvt_lvt/analysis.json`):
 - The loop works in all eight corners: clean quantizer levels, 58-59 bit transitions per 100 cycles as at TT, integrator common mode 0.88-0.92 V, no integrator at a rail, noise-shaping slope 39-45 dB/decade.
 - The spread between corners (71.5-77.3 dB, std 1.9 dB) is the same as the single-run scatter of the ideal behavioral model with the same 4096 points: 71.8-82.6 dB (mean 76.2, std 2.3 dB) over 200 input phases. So no corner is shown to be worse or better, and TT with the low-Vt pair (76.9 dB) is not claimed as an improvement over f6 (73.6 dB).
-- FF / 125 C is the lowest (in-band noise -77.5 dBFS against -81 to -83 dBFS elsewhere) and lies just below the lowest of the 200 model runs. Switch and junction leakage at the fast hot corner is a possible cause; not proven. Reruns at other input bins are in progress.
-- At bin 13 the 2nd and 3rd harmonics fall at bins 26 and 39, outside the 25-bin band, so all SNDR values in this README are in effect SNR. Linearity runs with the tone at bin 5 are in progress.
+- FF / 125 C is the lowest (in-band noise -77.5 dBFS against -81 to -83 dBFS elsewhere) and lies just below the lowest of the 200 model runs. A rerun at bin 17 gives 79.2 dB (runs f10 below), so this was single-run scatter, not a higher noise floor.
+- At bin 13 the 2nd and 3rd harmonics fall at bins 26 and 39, outside the 25-bin band, so the f6-f9 SNDR values are in effect SNR. Linearity is measured in runs f10 below.
 - Bias is still ideal (tracking sources, not a generator), and the OTA has not been re-characterized with the new pair. "Works at these corners with ideal tracking bias", not "robust".
 - The f9 decks were run from an identical netlist copy under `top_level/xschem/sim_out/` (not in git); their `.include` paths point there. `tools/lvt/run_lvt.py` regenerates byte-identical netlists.
+
+## Linearity (runs f10)
+
+Same as f9 (low-Vt pair, tracking bias), TT and FF / 125 C / 1.98 V. The tone is put at bin 5, so its 2nd, 3rd and 4th harmonics (bins 10, 15, 20) fall inside the 25-bin band and count in SNDR; two extra runs at bin 17 repeat the -6 dBFS point. Reference: the behavioral model with the same amplitude, bin and 4096 points over 100 input phases, because a 1-bit loop produces in-band harmonics by itself near full scale. Script: `tools/corner/lin_analysis.py`, results: `results/pvt_lvt/lin_analysis.json`.
+
+| Run | Corner | Level | SNDR | SNR | HD3 | THD | SFDR |
+|---|---|---|---|---|---|---|---|
+| `f10_lvt_tt_b5_300mv_n4096` | TT | -6 dBFS | 74.5 dB | 72.0 dB | -87.9 dBc | -82.8 dBc | 76.5 dB |
+| `f10_lvt_tt_b5_535mv_n4096` | TT | -1 dBFS | 65.1 dB | 63.1 dB | -71.1 dBc | -70.9 dBc | 66.2 dB |
+| `f10_lvt_ff125_b5_300mv_n4096` | FF / 125 C | -6 dBFS | 72.8 dB | 76.8 dB | -74.0 dBc | -73.7 dBc | 74.2 dB |
+| `f10_lvt_ff125_b5_535mv_n4096` | FF / 125 C | -1 dBFS | 60.9 dB | 64.8 dB | -61.8 dBc | -61.8 dBc | 61.9 dB |
+| Ideal model, -6 dBFS (median [5 %, 95 %]) | | | 74.9 [71.6, 78.0] | 73.4 [69.4, 77.7] | -86.4 [-92.1, -82.7] | -80.3 [-83.5, -75.9] | 78.4 [74.9, 83.5] |
+| Ideal model, -1 dBFS | | | 64.7 [63.3, 66.1] | 64.3 [62.4, 67.4] | -68.0 [-68.7, -67.2] | -67.9 [-68.7, -66.9] | 67.0 [65.6, 68.6] |
+| `f10_lvt_tt_b17_300mv_n4096` | TT | -6 dBFS, bin 17 | 71.5 dB | | | | 75.0 dB |
+| `f10_lvt_ff125_b17_300mv_n4096` | FF / 125 C | -6 dBFS, bin 17 | 79.2 dB | | | | 82.4 dB |
+| Ideal model, -6 dBFS, bin 17 | | | 77.2 [74.3, 81.4] | | | | 79.7 [76.4, 84.4] |
+
+How to read it:
+- TT: the distortion is that of the ideal 1-bit loop at both levels; the circuit adds no visible distortion.
+- Near full scale the 1-bit loop itself limits SNDR: about 65 dB at -1 dBFS with HD3 in band, against 72.8 dB for the same level at bin 13 (run f8), where HD3 is out of band.
+- FF / 125 C / 1.98 V: HD3 is 12 dB (-6 dBFS) and 6 dB (-1 dBFS) above the model range while the SNR is normal, so the circuit adds odd-order distortion at the fast hot corner. A likely cause is lower OTA gain at high temperature with the integrator swing (about +-1 V differential at stage 1); not proven. OTA linearity over PVT is open work.
+- Bin 17: FF / 125 C gives 79.2 dB, so its low bin-13 value (71.45 dB) was scatter; the TT value (71.5 dB) is also within the model range.
 
 Note (2026-11-19): before commit `9339809` the Xschem top level `SD_TOP.sch` did not match the f6 deck (two different `TG_cell` schematics with the same name, and a different OTA compensation capacitor). After the fix the system testbench reproduces f6 bit for bit over 20 us.
 
@@ -133,7 +156,7 @@ Note (2026-11-19): before commit `9339809` the Xschem top level `SD_TOP.sch` did
 
 - Single bin, one run per configuration (amplitude sweep at TT only); no transient noise, so DR comes from the behavioral model, not from the transistor runs.
 - Bias voltages (OTA bias, Block 6 VBN/VBP) are ideal sources. With fixed bias the loop fails at SF and FS; with the low-Vt pair and ideal tracking bias it works at eight corners (f9). A real bias generator is not designed, so the loop is not claimed robust over corners.
-- Harmonics of the bin-13 test tone are out of band: linearity is not yet measured.
+- Harmonics of the bin-13 test tone are out of band, so f6-f9 SNDR values are in effect SNR. Linearity (f10) is measured only at TT and FF / 125 C; FF / 125 C shows circuit distortion (HD3 -74 dBc at -6 dBFS).
 - The OTA in the loop differs from the one characterized in Block 1 (Cc 264.5 fF here vs 211.6 fF there, different bias); Block 1 numbers do not transfer automatically.
 - The system target was revised to about 75 dB at OSR 80: an ideal 2nd-order 1-bit modulator cannot reach 99 dB there.
 - The comparator clock chain (N = 2, 0.46 ns) is not a designed delay; placing the comparator timing deliberately is future work.
