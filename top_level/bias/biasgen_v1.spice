@@ -1,0 +1,21 @@
+* biasgen_v1.spice - FIRST version (2026-11-24), used by the f11_bg runs. Current version: biasgen.spice
+* One reference current IREF (from the harness, flowing into nref) is mirrored with identical
+* unit devices (unit = IREF/4, L = 4 um) into diode-connected replicas of the OTA bias devices,
+* so each bias voltage makes its replica carry the TT nominal current at every corner
+* ("tracking bias" of the corner study). Same sizes as biasgen_dc.py (IREF 1 uA, VCMS_W 40).
+*   vbias : 6 units  = 1.500 uA into nfet W8  L2   (replica of M3,  nominal 1.546 uA)
+*   vcms  : 64 units = 16.00 uA into nfet W40 L1   (replica of M11 W80 L1 at 32.04 uA, half size)
+*   vcs   : 13 units = 3.250 uA from pfet W480 L1.2 (replica of M13, nominal 3.291 uA)
+* VBZ is VDD (no circuit). Multipliers use m (ngspice ignores mult for the SKY130 models).
+* Pins: vdd nref vbias vcms vcs gnd
+.subckt BIASGEN vdd nref vbias vcms vcs gnd
+XMN0 nref nref gnd gnd sky130_fd_pr__nfet_01v8 L=4 W=2 nf=1 m=4
+XMN1 pg nref gnd gnd sky130_fd_pr__nfet_01v8 L=4 W=2 nf=1 m=4
+XMP0 pg pg vdd vdd sky130_fd_pr__pfet_01v8 L=4 W=4 nf=1 m=4
+XMP1 vbias pg vdd vdd sky130_fd_pr__pfet_01v8 L=4 W=4 nf=1 m=6
+XMP2 vcms pg vdd vdd sky130_fd_pr__pfet_01v8 L=4 W=4 nf=1 m=64
+XMN2 vcs nref gnd gnd sky130_fd_pr__nfet_01v8 L=4 W=2 nf=1 m=13
+XR3 vbias vbias gnd gnd sky130_fd_pr__nfet_01v8 L=2 W=8 nf=1 m=1
+XR11 vcms vcms gnd gnd sky130_fd_pr__nfet_01v8 L=1 W=40 nf=1 m=1
+XR13 vcs vcs vdd vdd sky130_fd_pr__pfet_01v8 L=1.2 W=480 nf=1 m=1
+.ends BIASGEN

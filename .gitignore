@@ -96,3 +96,13 @@ top_level/xschem/sim_out/
 
 # generated LVT netlists (tools/lvt/run_lvt.py)
 top_level/closed_loop/build/
+
+# bias generator simulation output
+top_level/bias/sim_out/
+top_level/closed_loop/tools/seg/validate_out/
+top_level/closed_loop/tools/mim/sim_out/
+
+# Verilator co-simulation build output and verification dumps (rebuilt by build_cosim*.sh / verify_cosim.py)
+top_level/xschem/cosim/cic_fir_obj_dir/
+top_level/xschem/cosim/cic_fir.so
+top_level/xschem/cosim/verify_out/
