@@ -1,0 +1,7 @@
+{
+ "tag": "f12_tt",
+ "source": "/foss/designs/Portfolio_Mixed_repo/top_level/bias/sim_out/seg/f12_bgmim_tt_27c_1v80/bitstream.txt",
+ "nbits": 4096,
+ "ones": 0.5,
+ "n_golden": 51
+}

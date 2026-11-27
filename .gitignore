@@ -106,3 +106,7 @@ top_level/closed_loop/tools/mim/sim_out/
 top_level/xschem/cosim/cic_fir_obj_dir/
 top_level/xschem/cosim/cic_fir.so
 top_level/xschem/cosim/verify_out/
+
+# replay testbench: generated PWL source and simulation output (make_replay.py / check_replay.py)
+top_level/xschem/replay/replay_q.spice
+top_level/xschem/replay/sim_out/
