@@ -1,19 +1,25 @@
-* biasgen.spice - bias generator for the two integrators (version 2, 2026-11-25)
+* biasgen.spice - bias generator for the two integrators and Block 6 (version 3, 2026-11-28)
 * One reference current IREF (from the harness, flowing into nref) is mirrored with identical
 * unit devices (unit = IREF/4, W4/W8 x L8) into diode-connected replicas of the OTA bias devices,
 * so each bias voltage makes its replica carry the TT nominal current at every corner
 * ("tracking bias" of the corner study). Same as biasgen_dc.py with LM=8 WN=4 WP=8 REP_M=4
-* VCMS_W=40 (Monte Carlo variant D). Version 1 (f11 runs): biasgen_v1.spice.
+* VCMS_W=40 (Monte Carlo variant D).
 *   vbias : 24 units = 6.000 uA into 4 x nfet W8 L2  (replica of M3,  nominal 4 x 1.546 uA)
 *   vcms  : 64 units = 16.00 uA into nfet W40 L1     (replica of M11 W80 L1 at 32.04 uA, half size)
 *   vcs   : 52 units = 13.00 uA from 4 x pfet W480 L1.2 (replica of M13, nominal 4 x 3.291 uA)
-* Total about 41 uA at TT. VBZ is VDD (no circuit).
+*   vbn_b6/vbp_b6 (new in v3): 28 units = 7.000 uA into 8 x nfet diode W0.5 L1, mirrored by
+*           8 x nfet W0.5 L1 into 8 x pfet diode W1 L1 (Block 6 NONOV current-starved delay bias).
+*           Replaces the resistor generator (1.248 MOhm into one W0.5 L1 diode, 0.885 uA at TT).
+*           Same current density (7.0 / 8 = 0.875 uA per unit), so VBN = 0.70 V at TT. A constant
+*           current tracks no resistor tc, and 8 units average the mirror mismatch: Block 6 MC at
+*           FS -40 C 1.62 V 100/100 (resistor generator 70/100), PVT 45/45, gap 13.1 .. 16.8 ns
+*           (b6_bias_decks.py variant iref8, ideal 7.08 uA source; see plan_schematic_review.md).
+* Total about 48 uA at TT. VBZ is VDD (no circuit).
 * Multipliers: m = N scales the current, mult = N makes the SKY130 mismatch model average the
 * N units (mismatch uses sqrt(W*L*mult); with m alone all N copies share one random draw).
-* DC, 9 corners, IREF ideal: replica currents within -5.8 .. +4.8 % of TT nominal.
-* MC (200, tt_mm, receiving device included): sigma 2.3 / 1.7 / 0.8 % (VBIAS / VCMS / VCS).
-* Status: SIMULATED_NOT_FINAL_PASS. Pins: vdd nref vbias vcms vcs gnd
-.subckt BIASGEN vdd nref vbias vcms vcs gnd
+* Version 2 (f12 runs, no Block 6 branch): biasgen_v2.spice. Version 1 (f11): biasgen_v1.spice.
+* Status: SIMULATED_NOT_FINAL_PASS. Pins: vdd nref vbias vcms vcs vbn_b6 vbp_b6 gnd
+.subckt BIASGEN vdd nref vbias vcms vcs vbn_b6 vbp_b6 gnd
 XMN0 nref nref gnd gnd sky130_fd_pr__nfet_01v8 L=8 W=4 nf=1 m=4 mult=4
 XMN1 pg nref gnd gnd sky130_fd_pr__nfet_01v8 L=8 W=4 nf=1 m=4 mult=4
 XMP0 pg pg vdd vdd sky130_fd_pr__pfet_01v8 L=8 W=8 nf=1 m=4 mult=4
@@ -23,4 +29,9 @@ XMN2 vcs nref gnd gnd sky130_fd_pr__nfet_01v8 L=8 W=4 nf=1 m=52 mult=52
 XR3 vbias vbias gnd gnd sky130_fd_pr__nfet_01v8 L=2 W=8 nf=1 m=4 mult=4
 XR11 vcms vcms gnd gnd sky130_fd_pr__nfet_01v8 L=1 W=40 nf=1 m=1 mult=1
 XR13 vcs vcs vdd vdd sky130_fd_pr__pfet_01v8 L=1.2 W=480 nf=1 m=4 mult=4
+* Block 6 branch (v3)
+XMP3 vbn_b6 pg vdd vdd sky130_fd_pr__pfet_01v8 L=8 W=8 nf=1 m=28 mult=28
+XB6N1 vbn_b6 vbn_b6 gnd gnd sky130_fd_pr__nfet_01v8 L=1 W=0.5 nf=1 ad=0.145 as=0.145 pd=1.58 ps=1.58 nrd=0.58 nrs=0.58 sa=0 sb=0 sd=0 m=8 mult=8
+XB6N2 vbp_b6 vbn_b6 gnd gnd sky130_fd_pr__nfet_01v8 L=1 W=0.5 nf=1 ad=0.145 as=0.145 pd=1.58 ps=1.58 nrd=0.58 nrs=0.58 sa=0 sb=0 sd=0 m=8 mult=8
+XB6P1 vbp_b6 vbp_b6 vdd vdd sky130_fd_pr__pfet_01v8 L=1 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29 sa=0 sb=0 sd=0 m=8 mult=8
 .ends BIASGEN

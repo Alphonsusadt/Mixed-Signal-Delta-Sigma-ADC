@@ -17,7 +17,7 @@ At the end the segments are stitched (time offset added) and analyzed with the s
 of run_closed_loop_f1.py, so SNDR and metrics are computed exactly as in a normal run.
 
 Usage (inside IIC-OSIC-TOOLS):
-  segrun.py --new <jobdir> --flow {base,lvt,biasgen,mim,biasgen_mim} --seg-us 100 -- <run_closed_loop_f1 args>
+  segrun.py --new <jobdir> --flow {base,lvt,biasgen,mim,biasgen_mim,biasgen_mimdec} --seg-us 100 -- <run_closed_loop_f1 args>
   segrun.py --resume <jobdir>          (also used to start a new job after --new)
   segrun.py --status <jobdir>
 The driver arguments are those of a normal run without --run/--check (e.g. --corner fs ...).
@@ -45,13 +45,14 @@ def load_flow(flow):
         sys.path.insert(0, os.path.join(CL, "tools", "lvt"))
         import run_lvt
         r.SPICE_DIR = run_lvt.build()
-    if flow in ("mim", "biasgen_mim"):                 # LVT pair + MIM capacitors
+    if flow in ("mim", "biasgen_mim", "biasgen_mimdec"):   # LVT pair + MIM capacitors
         sys.path.insert(0, os.path.join(CL, "tools", "mim"))
         import run_mim
         r.SPICE_DIR = run_mim.build()
-    if flow in ("biasgen", "biasgen_mim"):
+    if flow in ("biasgen", "biasgen_mim", "biasgen_mimdec"):
         sys.path.insert(0, os.path.join(REPO, "top_level", "bias"))
         import run_loop_biasgen as b
+        b.MIM_DECAP = b.MIM_DECAP or flow == "biasgen_mimdec"   # bias decoupling as MIM too
         r.build_deck = b.build_deck
     return r
 
@@ -235,7 +236,7 @@ def main():
     ap.add_argument("--new")
     ap.add_argument("--resume")
     ap.add_argument("--status")
-    ap.add_argument("--flow", default="lvt", choices=["base", "lvt", "biasgen", "mim", "biasgen_mim"])
+    ap.add_argument("--flow", default="lvt", choices=["base", "lvt", "biasgen", "mim", "biasgen_mim", "biasgen_mimdec"])
     ap.add_argument("--seg-us", type=float, default=100.0)
     a = ap.parse_args(argv)
     if a.new:

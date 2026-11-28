@@ -1,0 +1,26 @@
+* biasgen_v2.spice - bias generator version 2 (2026-11-25), used by the f12 runs. Current version: biasgen.spice
+* One reference current IREF (from the harness, flowing into nref) is mirrored with identical
+* unit devices (unit = IREF/4, W4/W8 x L8) into diode-connected replicas of the OTA bias devices,
+* so each bias voltage makes its replica carry the TT nominal current at every corner
+* ("tracking bias" of the corner study). Same as biasgen_dc.py with LM=8 WN=4 WP=8 REP_M=4
+* VCMS_W=40 (Monte Carlo variant D). Version 1 (f11 runs): biasgen_v1.spice.
+*   vbias : 24 units = 6.000 uA into 4 x nfet W8 L2  (replica of M3,  nominal 4 x 1.546 uA)
+*   vcms  : 64 units = 16.00 uA into nfet W40 L1     (replica of M11 W80 L1 at 32.04 uA, half size)
+*   vcs   : 52 units = 13.00 uA from 4 x pfet W480 L1.2 (replica of M13, nominal 4 x 3.291 uA)
+* Total about 41 uA at TT. VBZ is VDD (no circuit).
+* Multipliers: m = N scales the current, mult = N makes the SKY130 mismatch model average the
+* N units (mismatch uses sqrt(W*L*mult); with m alone all N copies share one random draw).
+* DC, 9 corners, IREF ideal: replica currents within -5.8 .. +4.8 % of TT nominal.
+* MC (200, tt_mm, receiving device included): sigma 2.3 / 1.7 / 0.8 % (VBIAS / VCMS / VCS).
+* Status: SIMULATED_NOT_FINAL_PASS. Pins: vdd nref vbias vcms vcs gnd
+.subckt BIASGEN_V2 vdd nref vbias vcms vcs gnd
+XMN0 nref nref gnd gnd sky130_fd_pr__nfet_01v8 L=8 W=4 nf=1 m=4 mult=4
+XMN1 pg nref gnd gnd sky130_fd_pr__nfet_01v8 L=8 W=4 nf=1 m=4 mult=4
+XMP0 pg pg vdd vdd sky130_fd_pr__pfet_01v8 L=8 W=8 nf=1 m=4 mult=4
+XMP1 vbias pg vdd vdd sky130_fd_pr__pfet_01v8 L=8 W=8 nf=1 m=24 mult=24
+XMP2 vcms pg vdd vdd sky130_fd_pr__pfet_01v8 L=8 W=8 nf=1 m=64 mult=64
+XMN2 vcs nref gnd gnd sky130_fd_pr__nfet_01v8 L=8 W=4 nf=1 m=52 mult=52
+XR3 vbias vbias gnd gnd sky130_fd_pr__nfet_01v8 L=2 W=8 nf=1 m=4 mult=4
+XR11 vcms vcms gnd gnd sky130_fd_pr__nfet_01v8 L=1 W=40 nf=1 m=1 mult=1
+XR13 vcs vcs vdd vdd sky130_fd_pr__pfet_01v8 L=1.2 W=480 nf=1 m=4 mult=4
+.ends BIASGEN_V2
