@@ -17,7 +17,7 @@ At the end the segments are stitched (time offset added) and analyzed with the s
 of run_closed_loop_f1.py, so SNDR and metrics are computed exactly as in a normal run.
 
 Usage (inside IIC-OSIC-TOOLS):
-  segrun.py --new <jobdir> --flow {base,lvt,biasgen,mim,biasgen_mim,biasgen_mimdec} --seg-us 100 -- <run_closed_loop_f1 args>
+  segrun.py --new <jobdir> --flow {base,lvt,biasgen,mim,biasgen_mim,biasgen_mimdec,biasgen_step4,biasgen_step5,chip} --seg-us 100 -- <run_closed_loop_f1 args>
   segrun.py --resume <jobdir>          (also used to start a new job after --new)
   segrun.py --status <jobdir>
 The driver arguments are those of a normal run without --run/--check (e.g. --corner fs ...).
@@ -45,15 +45,29 @@ def load_flow(flow):
         sys.path.insert(0, os.path.join(CL, "tools", "lvt"))
         import run_lvt
         r.SPICE_DIR = run_lvt.build()
-    if flow in ("mim", "biasgen_mim", "biasgen_mimdec"):   # LVT pair + MIM capacitors
+    if flow in ("mim", "biasgen_mim", "biasgen_mimdec", "biasgen_step4"):   # LVT pair + MIM capacitors
         sys.path.insert(0, os.path.join(CL, "tools", "mim"))
         import run_mim
         r.SPICE_DIR = run_mim.build()
-    if flow in ("biasgen", "biasgen_mim", "biasgen_mimdec"):
+    if flow in ("biasgen", "biasgen_mim", "biasgen_mimdec", "biasgen_step4", "biasgen_step5"):
         sys.path.insert(0, os.path.join(REPO, "top_level", "bias"))
         import run_loop_biasgen as b
-        b.MIM_DECAP = b.MIM_DECAP or flow == "biasgen_mimdec"   # bias decoupling as MIM too
+        b.MIM_DECAP = b.MIM_DECAP or flow in ("biasgen_mimdec", "biasgen_step4", "biasgen_step5")
+        if flow in ("biasgen_step4", "biasgen_step5"):  # + on-chip VCM divider and input protection
+            b.VCM_DIV = b.PROT = True
+        if flow == "biasgen_step5":     # + BIASGEN v4 feeds CMFB_OUT, real resistors (own build dirs)
+            sys.path.insert(0, os.path.join(CL, "tools", "mim"))
+            import run_mim
+            import run_lvt
+            run_lvt.DST = os.path.join(CL, "build", "step5_lvt")
+            run_mim.DST = os.path.join(CL, "build", "step5_mim")
+            b.STEP5 = True
+            r.SPICE_DIR = b.step5_build(run_mim.build())
         r.build_deck = b.build_deck
+    if flow == "chip":                  # circuit = Xschem netlist of SD_TOP_CHIP (tools/chip/run_chip.py)
+        sys.path.insert(0, os.path.join(CL, "tools", "chip"))
+        import run_chip
+        run_chip.install(r)
     return r
 
 
@@ -139,6 +153,26 @@ def new_job(jobdir, flow, seg_us, drv_args):
     cfg = r.make_parser().parse_args(drv_args)
     deck, _ = r.build_deck(cfg)
     T, t_rst, tstop = r.timing(cfg)
+    kick = float(os.environ.get("SEG_TB_KICK", "0"))
+    if kick:
+        # Test bench only (comparison runs): during reset both integrator outputs are exactly equal, so
+        # every comparator decision there is decided by numerical noise (~1e-11 V) and two equal
+        # circuits written in a different order leave reset with different latch states. A small
+        # current into o2_p during reset makes those decisions deterministic; it is off after reset.
+        if deck.count(".nodeset") != 1:
+            raise RuntimeError("SEG_TB_KICK: .nodeset anchor not found once")
+        deck = deck.replace(".nodeset", f"IKICK 0 o2_p PWL(0 {kick:g} {t_rst:.12g} {kick:g} "
+                                        f"{t_rst + 1e-9:.12g} 0)\n.nodeset")
+    vsin = os.environ.get("SEG_TB_VDD_SIN", "")
+    if vsin:
+        # Test bench only (supply rejection): a sine ripple "amp_V,freq_Hz" on VDD, starting with the input
+        # tone (same delay), so a coherent ripple bin shows as a spur in the bitstream spectrum.
+        amp, freq = (float(x) for x in vsin.split(","))
+        m = re.findall(r"^VDD vdd 0 ([-+0-9.eE]+)\s*$", deck, re.M)
+        td = re.findall(r"^VINP inp 0 SIN\(\S+ \S+ \S+ (\S+)\)", deck, re.M)
+        if len(m) != 1 or len(td) != 1:
+            raise RuntimeError("SEG_TB_VDD_SIN: VDD or VINP line not found once")
+        deck = re.sub(r"^VDD vdd 0 .*$", f"VDD vdd 0 SIN({m[0]} {amp:g} {freq:.9e} {td[0]})", deck, flags=re.M)
     L = max(1, round(seg_us * 1e-6 / T)) * T
     bounds = [0.0]
     while bounds[-1] + 1.5 * L < tstop - 1e-12:      # a short remainder joins the last segment
@@ -154,6 +188,12 @@ def new_job(jobdir, flow, seg_us, drv_args):
     print(f"job {jobdir}: {len(bounds) - 1} segments of about {L * 1e6:.1f} us, tstop {tstop * 1e6:.2f} us")
 
 
+def apath(p):
+    # one leading slash only: "//foss/..." (Git Bash path guard) is a valid POSIX path, but ngspice reads
+    # "//" as the start of a comment, so a .include of it is empty
+    return "/" + os.path.abspath(p).lstrip("/")
+
+
 def lock(jobdir):
     p = os.path.join(jobdir, "lock")
     if os.path.exists(p):
@@ -162,8 +202,8 @@ def lock(jobdir):
         try:
             pid = int(open(p).read().strip())
             cmd = open(f"/proc/{pid}/cmdline", "rb").read().decode(errors="replace").split("\0")
-            dirs = {os.path.abspath(c) for c in cmd if c}
-            if pid != os.getpid() and any("segrun" in c for c in cmd) and os.path.abspath(jobdir) in dirs:
+            dirs = {apath(c) for c in cmd if c}
+            if pid != os.getpid() and any("segrun" in c for c in cmd) and apath(jobdir) in dirs:
                 sys.exit(f"job already running (pid {pid})")
         except (ValueError, OSError):
             pass
@@ -193,7 +233,10 @@ def resume(jobdir):
             save_job(jobdir, job)
             subprocess.run(["ngspice", "-b", "-o", "ngspice.log", "deck.spice"], cwd=d)
             log = open(os.path.join(d, "ngspice.log"), errors="replace").read()
-            ok = ("SEGMENT_DONE" in log and os.path.exists(os.path.join(d, "waveform.dat"))
+            # ngspice continues the .control block after an aborted tran (it still writes
+            # waveform.dat, state_end.ic and SEGMENT_DONE), so the abort must be checked too
+            aborted = re.search(r"simulation\(s\) aborted|Timestep too small", log)
+            ok = (not aborted and "SEGMENT_DONE" in log and os.path.exists(os.path.join(d, "waveform.dat"))
                   and os.path.exists(os.path.join(d, "state_end.ic")))
             if not ok:
                 job["status"] = f"FAILED seg {k}"
@@ -236,13 +279,14 @@ def main():
     ap.add_argument("--new")
     ap.add_argument("--resume")
     ap.add_argument("--status")
-    ap.add_argument("--flow", default="lvt", choices=["base", "lvt", "biasgen", "mim", "biasgen_mim", "biasgen_mimdec"])
+    ap.add_argument("--flow", default="lvt", choices=["base", "lvt", "biasgen", "mim", "biasgen_mim", "biasgen_mimdec", "biasgen_step4",
+                                                "biasgen_step5", "chip"])
     ap.add_argument("--seg-us", type=float, default=100.0)
     a = ap.parse_args(argv)
     if a.new:
-        new_job(os.path.abspath(a.new), a.flow, a.seg_us, drv)
+        new_job(apath(a.new), a.flow, a.seg_us, drv)
     elif a.resume:
-        resume(os.path.abspath(a.resume))
+        resume(apath(a.resume))
     elif a.status:
         j = json.load(open(os.path.join(a.status, "job.json")))
         print(j["status"], f"{len(j['done'])}/{len(j['bounds']) - 1} segments done")
